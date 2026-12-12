@@ -87,7 +87,7 @@ Of course, my sample project will not compile after this change, because I use t
 
 
 
-## Simple sample: generic form with "resx.file"
+## Simple sample: generic form with "resx" file
 This sample [GenericFormWithResx](/GenericFormWithResx) adds a PictureBox to the form, which displays an image from a local resource file. 
 This file is written to "FormGeneric.resx".
 
@@ -284,6 +284,7 @@ But this simple workaround fails if the form is localizable: here `ComponentReso
 workaround does not compile any more.
 
 **Second version of the workaround (works with localized forms):**
+
 Now, we create a subclass of `System.ComponentModel.ComponentResourceManager`.
 
 This subclass could be really simple if a constructor `ComponentResourceManager(string, Assembly)` similar to the constructor of `ResourceManager` existed. 
@@ -526,6 +527,18 @@ So we apply all steps we already know:
   ~~~~
 
 The last step might mean a lot of effort, and this might be the point where it is better to give up generic WinForms controls ;-).
+
+### Workaround using my custom `GenericsIgnoringComponentResourceManager`
+
+See the sample "Simple sample: generic form with resx file ", subsection [Workaround: the backtick resx file might not be necessary](#workaround-the-backtick-resx-file-might-not-be-necessary) and 
+remove the file "FormGeneric\`1.resx". 
+
+In "FormGeneric.InitializeComponent", replace the initialization of the variable `resources`
+with:
+
+~~~~c#
+  System.ComponentModel.ComponentResourceManager resources = new GenericsIgnoringResourceManager(typeof(FormGeneric<TClass>));
+~~~~
 
 
 
