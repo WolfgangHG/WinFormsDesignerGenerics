@@ -91,7 +91,10 @@ Of course, my sample project will not compile after this change, because I use t
 This sample [GenericFormWithResx](/GenericFormWithResx) adds a PictureBox to the form, which displays an image from a local resource file. 
 This file is written to "FormGeneric.resx".
 
-After having removed the generics workarounds from the previous sample, the "InitializeComponent" code will not compile because of this line:
+Before designing the form, we applied the generics workarounds from the previous sample. As part of the designer changes, we added a `PictureBox` which displays an image
+that is pulled from the resx file. 
+
+After reverting the generic workarounds, the "InitializeComponent" code will not compile because of this line:
 
 ~~~~c#
       System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormGeneric));
@@ -122,7 +125,9 @@ System.Resources.MissingManifestResourceException
 As you can see, .NET tries to load a file "FormGeneric\`1.resources", while the designer resx file is compiled to "FormGeneric.resources".
 The backtick char (or grave accent) followed by a number stands for "generic class with n type arguments". If the class had three type parameters, .NET would look for "FormGeneric\`3.resources".
 
-So, duplicate the file "FormGeneric.resx" and name it "FormGeneric\`1.resx". The result should look like this:
+So, duplicate the file "FormGeneric.resx" and name it "FormGeneric\`1.resx".  Make sure that the "Build Action" in the property grid is set to "Embedded resource".
+
+The result should look like this:
 
 ![FormGeneric`1.resx](images/generic_resx.png)
 
@@ -205,6 +210,136 @@ You will have to repeat this for all files with a backtick in the file name in t
 applying the workaround. If you applied the workaround before the error was reported, you can open the designer safely.
 
 Of course, you have to rename the resx files again to the backtick version before launching your application, otherwise resources will not be found.
+
+Some time ago, I created a Microsoft "suggest" ticket to support resx files with a backtick, but there is probably no chance that this feature is added: https://developercommunity.visualstudio.com/t/NET6-WinForms-designer:-resx-files-with/10801095
+
+### Workaround: the backtick resx file might not be necessary
+
+Looking at the source code of 
+[System.Resources.ResourceManager](https://github.com/dotnet/runtime/blob/main/src/libraries/System.Private.CoreLib/src/System/Resources/ResourceManager.cs) and
+[System.ComponentModel.ComponentResourceManager](https://github.com/dotnet/runtime/blob/main/src/libraries/System.ComponentModel.TypeConverter/src/System/ComponentModel/ComponentResourceManager.cs),
+I came up with a workaround that makes it possible to avoid the resx files with a backtick ("FormGeneric`1.resx") which cause the designer to fail.
+
+**First version of the workaround (does not work with localized forms):**
+
+The class `ResourceManager` has a constructor with a `Type` parameter, but this constructor basically does the same as the constructor with a type name string 
+parameter and an assembly argument. Unfortunately, the `ComponentResourceManager` does not have a constructor with similar arguments. But
+for a Non-localizable WinForms app, the `ComponentResourceManager` does not seem to provide further functionality. So we might replace the 
+`System.ComponentModel.ComponentResourceManager` with a `System.Resources.ResourceManager` and provide a non generic type name:
+
+~~~~c#
+    private void InitializeComponent()
+    {
+      System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormGeneric<TClass>));
+~~~~
+
+Replace it with this:
+
+~~~~c#
+
+    private void InitializeComponent()
+    {
+      System.Resources.ResourceManager resources = new System.Resources.ResourceManager("GenericFormWithResxWorkaround.FormGeneric", this.GetType().Assembly);
+~~~~
+
+This can be improved by creating a subclass of `System.Resources.ResourceManager` with a constructor that accepts a type and calls the base class constructor
+with string/assembly arguments that are calculated based on the type argument and don't contain the generics arity. In my sample, it converts "GenericFormWithResxWorkaround.FormGeneric`1"
+to "GenericFormWithResxWorkaround.FormGeneric":
+
+~~~~c#
+  public class GenericsIgnoringResourceManager : ResourceManager
+  {
+    public GenericsIgnoringResourceManager(Type t) : base(GetTypeName(t), t.Assembly)
+    {
+
+    }
+
+    private static string GetTypeName(Type t)
+    {
+      string? nameSpace = t.Namespace;
+      char c = Type.Delimiter;
+      string typeName = t.Name;
+      //Remove generic declaration (backtick).
+      if (typeName.Contains("`"))
+      {
+        int indexOfBacktick = typeName.IndexOf("`");
+        typeName = typeName.Substring(0, indexOfBacktick);
+      }
+      //Build the full type name without generics: "Namespace.TypeName":
+      string fullTypeNameWithoutGenerics = nameSpace is null
+          ? t.Name
+          : string.Concat(nameSpace, new ReadOnlySpan<char>(in c), typeName);
+
+
+      return fullTypeNameWithoutGenerics;
+    }
+  }
+
+~~~~
+
+See the sample [GenericFormWithResxWorkaround](/GenericFormWithResxWorkaround):
+
+
+But this simple workaround fails if the form is localizable: here `ComponentResourceManager.ApplyResources` is invoked in `InitializeComponent`, and our simple
+workaround does not compile any more.
+
+**Second version of the workaround (works with localized forms):**
+Now, we create a subclass of `System.ComponentModel.ComponentResourceManager`.
+
+This subclass could be really simple if a constructor `ComponentResourceManager(string, Assembly)` similar to the constructor of `ResourceManager` existed. 
+As this one is not available, we have to simulate it in our subclass: the base class constructor executes these steps:
+
+* assign a modified (non generic) type name string to the field `BaseNameField` (which is actually protected, but not available in the subclass)
+* assign the assembly to the field `MainAssembly`
+* call the private method `CommonAssemblyInit`.
+
+
+~~~~c#
+  public class GenericsIgnoringComponentResourceManager : ComponentResourceManager
+  {
+    public GenericsIgnoringComponentResourceManager(Type t) : base()
+    {
+      base.MainAssembly = t.Assembly;
+
+      //Set the field "BaseNameField" to a different value, that is somehow hidden:
+      //base.BaseNameField = t.Name;
+
+      string? nameSpace = t.Namespace;
+      char c = Type.Delimiter;
+      string typeName = t.Name;
+      //Remove generic declaration (backtick).
+      if (typeName.Contains("`"))
+      {
+        int indexOfBacktick = typeName.IndexOf("`");
+        typeName = typeName.Substring(0, indexOfBacktick);
+      }
+      //Build the full type name without generics: "Namespace.TypeName":
+      string fullTypeNameWithoutGenerics = nameSpace is null
+          ? t.Name
+          : string.Concat(nameSpace, new ReadOnlySpan<char>(in c), typeName);
+
+      //Assign type type name to the field "BaseNameField":
+      FieldInfo? field = typeof(ResourceManager).GetField("BaseNameField", BindingFlags.Instance | BindingFlags.NonPublic);
+      if (field == null)
+      {
+        throw new NullReferenceException("Could not find field");
+      }
+      field.SetValue(this, fullTypeNameWithoutGenerics);
+     
+      //Now invoke the private function "CommonAssemblyInit()":
+      MethodInfo? method = typeof(ResourceManager).GetMethod("CommonAssemblyInit", BindingFlags.Instance | BindingFlags.NonPublic);
+      if (method == null)
+      {
+        throw new NullReferenceException("Could not find method");
+      }
+      method.Invoke(this, null);
+    }
+  }
+~~~~
+
+See the sample [GenericFormWithResxWorkaroundLocalizable](/GenericFormWithResxWorkaroundLocalizable) - here the picture box contains a locale dependant image.
+
+
 
 ## Inheritance from generic form
 The next sample [GenericFormSubclass](/GenericFormSubclass) adds a subclass to the generic form.
