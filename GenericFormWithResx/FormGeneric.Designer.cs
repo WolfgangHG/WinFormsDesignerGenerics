@@ -29,6 +29,7 @@
     /// </summary>
     private void InitializeComponent()
     {
+      //System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormGeneric));
       System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormGeneric<TClass>));
       this.textBoxItem = new TextBox();
       this.labelItem = new Label();

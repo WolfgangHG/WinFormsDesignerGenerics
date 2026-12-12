@@ -91,7 +91,7 @@ Of course, my sample project will not compile after this change, because I use t
 This sample [GenericFormWithResx](/GenericFormWithResx) adds a PictureBox to the form, which displays an image from a local resource file. 
 This file is written to "FormGeneric.resx".
 
-After having removed the generics workarouns from the previous sample, the "InitializeComponent" code will not compile because of this line:
+After having removed the generics workarounds from the previous sample, the "InitializeComponent" code will not compile because of this line:
 
 ~~~~c#
       System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(FormGeneric));
@@ -201,7 +201,7 @@ Note: I first observed this error after migrating to .NET6, so it might not happ
 There is a workaround:
 * Step 1: rename the file "FormGeneric\`1.resx" so that the filename does not contain any backtick.
 You will have to repeat this for all files with a backtick in the file name in the current project.
-* Step 2: if you have seen the error, you must close Visual Studio and reopen it. Otherwise, the same error will be shown even after 
+* Step 2: if you have seen the error, you must close Visual Studio and reopen it (or kill the process "DesignToolsServer.exe"). Otherwise, the same error will be shown even after 
 applying the workaround. If you applied the workaround before the error was reported, you can open the designer safely.
 
 Of course, you have to rename the resx files again to the backtick version before launching your application, otherwise resources will not be found.
