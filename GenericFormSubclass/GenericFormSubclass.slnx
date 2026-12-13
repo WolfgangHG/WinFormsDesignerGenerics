@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="GenericFormApp/GenericFormApp.csproj" />
+  <Project Path="GenericFormLib/GenericFormLib.csproj" />
+</Solution>

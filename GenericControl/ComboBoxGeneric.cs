@@ -18,6 +18,7 @@ namespace GenericControl
       InitializeComponent();
     }
 
+    [DefaultValue(null)]
     public new TItem? SelectedItem
     {
       get

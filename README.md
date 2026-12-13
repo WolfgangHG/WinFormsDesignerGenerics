@@ -1,10 +1,10 @@
-# Generic forms with WinForms designer for .NET8
+# Generic forms with WinForms designer for .NET10
 
 This repository shows how to use generic controls with WinForms designer. The designer does not support generics out of the box, so a lot of workarounds are necessary. 
 
-I mainly focus on .NET 8, but most of the workarounds are also necessary for .NET Framework projects.
+I mainly focus on .NET 10, but most of the workarounds are also necessary for .NET Framework projects.
 
-At the time of writing this, the current Visual Studio 2022 version is 17.11, but the designer behavior might change in the future.
+At the time of writing this, the current Visual Studio 2026 version is 18.13, but the designer behavior might change in the future.
 
 
 ## Simple sample: generic form
@@ -338,7 +338,8 @@ As this one is not available, we have to simulate it in our subclass: the base c
   }
 ~~~~
 
-See the sample [GenericFormWithResxWorkaroundLocalizable](/GenericFormWithResxWorkaroundLocalizable) - here the picture box contains a locale dependant image.
+See the sample [GenericFormWithResxWorkaroundLocalizable](/GenericFormWithResxWorkaroundLocalizable) - here the picture box contains a locale dependent image.
+You should force a specific locale by either setting "en-US" (falls back to the default locale) or "de-DE" in "Program.cs".
 
 
 
